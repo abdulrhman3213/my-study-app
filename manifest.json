@@ -1,0 +1,17 @@
+{
+"name": "Daily Study Missions",
+"short_name": "My Study",
+"description": "Daily 11.5 hour study plan tracker",
+"start_url": "./index.html",
+"display": "standalone",
+"background_color": "#1a1a1a",
+"theme_color": "#1a1a1a",
+"icons": [
+{
+"src": "https://www.google.com/search?q=https://cdn-icons-png.flaticon.com/512/2641/2641409.png",
+"sizes": "512x512",
+"type": "image/png",
+"purpose": "any maskable"
+}
+]
+}

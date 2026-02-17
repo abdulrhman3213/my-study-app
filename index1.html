@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>متتبع المهام اليومية</title>
+    
+    <!-- PWA Meta Tags -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1a1a1a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2641/2641409.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            background-color: #1a1a1a;
+            color: #e5e5e5;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .mission-card {
+            background-color: #2d2d2d;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+        .mission-card:active {
+            transform: scale(0.98);
+        }
+        .mission-card.completed {
+            border-right: 4px solid #f87171;
+            opacity: 0.7;
+        }
+        .progress-ring {
+            transition: stroke-dashoffset 0.5s ease-in-out;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 pb-20">
+    <div class="max-w-2xl mx-auto">
+        <!-- Header -->
+        <header class="mb-8 flex flex-col items-center text-center gap-6">
+            <div>
+                <h1 class="text-3xl font-bold text-white mb-2">خطة الـ 11.5 ساعة</h1>
+                <p class="text-gray-400">تتبع إنجازك اليومي بدقة</p>
+            </div>
+            
+            <div class="flex items-center gap-6 bg-zinc-800/50 p-6 rounded-3xl border border-zinc-700 w-full justify-around">
+                <div class="relative w-24 h-24">
+                    <svg class="w-full h-full">
+                        <circle class="text-zinc-700" stroke-width="8" stroke="currentColor" fill="transparent" r="40" cx="48" cy="48"/>
+                        <circle id="progress-circle" class="text-red-400 progress-ring" stroke-width="8" stroke-dasharray="251.2" stroke-dashoffset="251.2" stroke-linecap="round" stroke="currentColor" fill="transparent" r="40" cx="48" cy="48"/>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span id="percent-text" class="text-xl font-bold">0%</span>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div id="time-remaining" class="text-lg font-bold text-gray-200">المتبقي: 11.5 س</div>
+                    <div id="status-text" class="text-sm text-red-400 font-medium">ابدأ الآن!</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <div class="bg-zinc-800/40 p-4 rounded-2xl border border-zinc-700/50">
+                <div class="text-gray-500 text-xs mb-1">المهام المنجزة</div>
+                <div id="count-text" class="text-xl font-bold text-white">0 / 12</div>
+            </div>
+            <div class="bg-zinc-800/40 p-4 rounded-2xl border border-zinc-700/50">
+                <div class="text-gray-500 text-xs mb-1">وقت المذاكرة الفعلي</div>
+                <div id="completed-time-text" class="text-xl font-bold text-white">0س 0د</div>
+            </div>
+        </div>
+
+        <!-- Missions List -->
+        <div id="missions-container" class="space-y-3"></div>
+        
+        <div class="mt-8 flex justify-center">
+            <button onclick="resetAll()" class="flex items-center gap-2 px-6 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-full text-zinc-400 transition-all border border-zinc-700">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                <span>إعادة تعيين اليوم</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // PWA Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch(err => console.log(err));
+            });
+        }
+
+        const missions = [
+            { id: 1, title: "USMLE Base Block 1", duration: 80, cat: "USMLE", rtl: false },
+            { id: 2, title: "ANKI on Previous Block", duration: 60, cat: "Review", rtl: false },
+            { id: 3, title: "بلوك 1 حل ومذاكرة كلينيكال", duration: 80, cat: "Clinical", rtl: true },
+            { id: 4, title: "بلوك 2 حل ومذاكرة كلينيكال", duration: 80, cat: "Clinical", rtl: true },
+            { id: 5, title: "مراجعة كلينيكال يومية مركزة anki", duration: 30, cat: "Anki", rtl: true },
+            { id: 6, title: "UW Block 1 (7 Qs)", duration: 50, cat: "UWorld", rtl: false },
+            { id: 7, title: "UW Block 2 (7 Qs)", duration: 50, cat: "UWorld", rtl: false },
+            { id: 8, title: "UW Block 3 (7 Qs)", duration: 50, cat: "UWorld", rtl: false },
+            { id: 9, title: "UW Block 4 (7 Qs) Random", duration: 50, cat: "UWorld", rtl: false },
+            { id: 10, title: "USMLE Base Block 2", duration: 80, cat: "USMLE", rtl: false },
+            { id: 11, title: "حل اللى اتتحل امبارح USMLE", duration: 40, cat: "Review", rtl: true },
+            { id: 12, title: "حل اللى اتتحل امبارح Clinical", duration: 40, cat: "Review", rtl: true }
+        ];
+
+        let state = JSON.parse(localStorage.getItem('studyMissions_v2')) || missions.map(m => ({ id: m.id, completed: false }));
+
+        function saveState() {
+            localStorage.setItem('studyMissions_v2', JSON.stringify(state));
+            updateUI();
+        }
+
+        function toggleMission(id) {
+            const item = state.find(s => s.id === id);
+            item.completed = !item.completed;
+            saveState();
+        }
+
+        function resetAll() {
+            if (confirm("هل تريد تصفير المهام ليوم جديد؟")) {
+                state = missions.map(m => ({ id: m.id, completed: false }));
+                saveState();
+            }
+        }
+
+        function updateUI() {
+            const container = document.getElementById('missions-container');
+            container.innerHTML = '';
+            let doneMin = 0;
+            let doneCount = 0;
+            const totalMin = missions.reduce((acc, m) => acc + m.duration, 0);
+
+            missions.forEach(m => {
+                const isDone = state.find(s => s.id === m.id).completed;
+                if (isDone) { doneMin += m.duration; doneCount++; }
+
+                const card = document.createElement('div');
+                card.className = `mission-card p-4 rounded-2xl flex items-center justify-between border border-zinc-700/50 ${isDone ? 'completed' : ''}`;
+                card.onclick = () => toggleMission(m.id);
+
+                const timeStr = m.duration >= 60 ? `${Math.floor(m.duration/60)}س ${m.duration%60}د` : `${m.duration} دقيقة`;
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-4 ${m.rtl ? 'text-right' : 'text-left'}" dir="${m.rtl ? 'rtl' : 'ltr'}">
+                        <div class="w-10 h-10 rounded-xl bg-zinc-900 flex items-center justify-center text-red-400">
+                            ${isDone ? '<i data-lucide="check-circle-2"></i>' : '<i data-lucide="circle"></i>'}
+                        </div>
+                        <div>
+                            <div class="font-bold text-sm md:text-base ${isDone ? 'text-zinc-500 line-through' : 'text-white'}">${m.title}</div>
+                            <div class="text-xs text-zinc-500 mt-1 uppercase tracking-tighter font-medium">${m.cat} • ${timeStr}</div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            const percent = Math.round((doneMin / totalMin) * 100);
+            document.getElementById('progress-circle').style.strokeDashoffset = 251.2 - (percent / 100) * 251.2;
+            document.getElementById('percent-text').innerText = `${percent}%`;
+            document.getElementById('count-text').innerText = `${doneCount} / 12`;
+            
+            const h = Math.floor(doneMin / 60); const min = doneMin % 60;
+            document.getElementById('completed-time-text').innerText = `${h}س ${min}د`;
+            
+            const remMin = totalMin - doneMin;
+            const rh = Math.floor(remMin / 60); const rm = remMin % 60;
+            document.getElementById('time-remaining').innerText = `المتبقي: ${rh}س ${rm}د`;
+
+            const st = document.getElementById('status-text');
+            if (percent === 0) st.innerText = "جاهز للانطلاق؟";
+            else if (percent < 50) st.innerText = "بداية موفقة!";
+            else if (percent < 100) st.innerText = "أنت في المنتصف، استمر!";
+            else st.innerText = "أتممت المهمة بنجاح!";
+
+            lucide.createIcons();
+        }
+        window.onload = updateUI;
+    </script>
+</body>
+</html>
